@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Chitechma-Chatbot</title>
+<style>
+  :root{
+    --primary: #2e9b32;
+    --bg: #f7f7f7;
+    --panel: #fff;
+    --text: #111;
+    --muted: #666;
+    --card: #e9f7ee;
+    --user-bg: #cfeede;
+    --bot-bg: #efefef;
+  }
+
+  body.dark {
+    --bg: #0f1113;
+    --panel: #111214;
+    --text: #e8eef0;
+    --muted: #9aa4a6;
+    --card: #163424;
+    --user-bg: #244a36;
+    --bot-bg: #1b1b1b;
+  }
+
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+    background:var(--bg);
+    color:var(--text);
+    height:100vh;
+    display:flex;
+    overflow:hidden;
+    -webkit-font-smoothing:antialiased;
+    -moz-osx-font-smoothing:grayscale;
+  }
+
+  /* SIDEBAR (hidden by default) */
+  .sidebar {
+    width:280px;
+    background:var(--primary);
+    color:#fff;
+    padding:18px;
+    position:fixed;
+    left:-320px;
+    top:0;
+    bottom:0;
+    transition:left .28s ease;
+    z-index:40;
+    display:flex;
+    flex-direction:column;
+  }
+  .sidebar.show{ left:0; }
+  .sidebar .top {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+  }
+  .sidebar h3{ margin:0; font-size:18px }
+  .close-btn { background:transparent; border:none; color:#fff; font-size:22px; cursor:pointer }
+  .sidebar .note { font-size:13px; opacity:.95; margin:12px 0; color:rgba(255,255,255,.95) }
+  .history-list { margin-top:8px; overflow:auto; flex:1; padding-right:6px; }
+  .session-item {
+    background: rgba(255,255,255,0.06);
+    padding:10px;
+    border-radius:8px;
+    margin-bottom:8px;
+    cursor:pointer;
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+  }
+  .session-item .s-left{ font-size:14px; color:#fff; opacity:.95 }
+  .session-item small{ display:block; color:rgba(255,255,255,.8); font-size:11px; opacity:.9 }
+  .session-delete { background:transparent; border:none; color:#fff; font-size:16px; cursor:pointer; opacity:.8 }
+
+  .sidebar .foot { margin-top:12px; font-size:13px; color:rgba(255,255,255,.9) }
+
+  /* MAIN */
+  .main {
+    margin-left:0;
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    min-width:0;
+    padding:18px;
+    transition:margin-left .28s;
+  }
+
+  .topbar {
+    display:flex;
+    align-items:center;
+    gap:12px;
+  }
+  .hamburger {
+    font-size:22px;
+    cursor:pointer;
+    border:none;
+    background:transparent;
+    color:var(--primary);
+  }
+  .title { font-weight:700; font-size:20px; color:var(--text) }
+  .controls { margin-left:auto; display:flex; gap:10px; align-items:center }
+  .new-chat { background:transparent; border:1px solid var(--primary); color:var(--primary); padding:8px 12px; border-radius:8px; cursor:pointer }
+  .dark-toggle { background:var(--primary); color:#fff; padding:8px 10px; border-radius:8px; border:none; cursor:pointer }
+
+  /* CARDS */
+  .cards {
+    margin-top:16px;
+    display:flex;
+    gap:12px;
+    flex-wrap:wrap;
+  }
+  .card {
+    background:var(--card);
+    color:var(--text);
+    padding:12px 14px;
+    border-radius:10px;
+    cursor:pointer;
+    border:1px solid rgba(0,0,0,0.06);
+    white-space:nowrap;
+    font-weight:600;
+    font-size:14px;
+  }
+  .hide { display:none !important }
+
+  /* CHAT CONTAINER */
+  .chat-wrap {
+    margin-top:16px;
+    background:var(--panel);
+    border-radius:12px;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.06);
+    display:flex;
+    flex-direction:column;
+    height: calc(100vh - 170px);
+    min-height:300px;
+    overflow:hidden;
+  }
+  .chat-body {
+    padding:16px;
+    overflow:auto;
+    flex:1;
+    display:flex;
+    flex-direction:column;
+    gap:10px;
+  }
+  .msg { max-width:75%; padding:10px 12px; border-radius:12px; line-height:1.35; }
+  .msg.user { align-self:flex-end; background:var(--user-bg); color:var(--text) }
+  .msg.bot { align-self:flex-start; background:var(--bot-bg); color:var(--text) }
+
+  .typing {
+    display:inline-flex;
+    gap:6px;
+    align-items:center;
+    height:18px;
+  }
+  .typing .dot{
+    width:7px;height:7px;border-radius:50%;background:var(--primary);
+    animation: updown .7s infinite ease-in-out;
+  }
+  .typing .dot:nth-child(2){ animation-delay:.12s }
+  .typing .dot:nth-child(3){ animation-delay:.24s }
+  @keyframes updown { 0%{ transform:translateY(0) } 50%{ transform:translateY(-6px) } 100%{ transform:translateY(0) } }
+
+  .chat-footer { padding:12px; border-top:1px solid rgba(0,0,0,.06); display:flex; gap:10px; align-items:center; background:transparent }
+  .chat-input { flex:1; padding:10px 12px; border-radius:10px; border:1px solid #d0d0d0; font-size:15px; background:transparent; color:var(--text) }
+  .send-btn { background:var(--primary); color:#fff; padding:10px 14px; border-radius:10px; border:none; cursor:pointer; font-weight:700 }
+
+  /* RESPONSIVE */
+  @media (max-width:840px){
+    .sidebar{ width:100%; left:-110%; }
+    .sidebar.show{ left:0; }
+    .card{ padding:10px 12px; font-size:13px }
+    .chat-wrap { height: calc(100vh - 160px) }
+    .title{ font-size:18px }
+  }
+
+  @media (max-width:480px){
+    .cards{ gap:8px; }
+    .topbar { padding-right:6px; }
+    .chat-wrap{ border-radius:0; height: calc(100vh - 140px) }
+    .chat-footer { padding:10px }
+  }
+
+  /* small helpers */
+  .muted{ color:var(--muted); font-size:13px }
+  .session-meta{ display:block; font-size:12px; color:var(--muted) }
+  .empty-note{ padding:26px; text-align:center; color:var(--muted) }
+</style>
+</head>
+<body>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar" id="sidebar">
+    <div class="top">
+      <h3>Chat History</h3>
+      <button class="close-btn" id="closeSidebarBtn" title="Close sidebar">✕</button>
+    </div>
+    <div class="note">Sessions in this sidebar are stored only for this browser tab. They disappear when you close the tab/window.</div>
+
+    <div class="history-list" id="historyList">
+      <!-- session items injected here -->
+    </div>
+
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button id="clearSessions" style="flex:1;padding:10px;border-radius:8px;border:none;cursor:pointer;background:rgba(255,255,255,0.12);color:#fff">
+        Clear sessions
+      </button>
+    </div>
+
+    <div class="foot" style="margin-top:14px;font-size:13px;color:rgba(255,255,255,0.95)">
+      Tip: click any session to restore that chat.
+    </div>
+  </aside>
+
+  <!-- MAIN -->
+  <main class="main" id="main">
+    <div class="topbar">
+      <button class="hamburger" id="openSidebarBtn" aria-label="Open sidebar">☰</button>
+      <div class="title">CHITECHMA Chatbot</div>
+
+      <div class="controls">
+        <img src="nn-removebg-preview.png" alt="chitechma logo" width="50" height="50">
+        <button class="new-chat" id="newChatBtn">+ New Chat</button>
+        <button class="dark-toggle" id="darkToggle" title="Toggle dark mode">🌙</button>
+      </div>
+    </div>
+
+    <!-- suggestion cards -->
+    <div class="cards" id="cards">
+      <div class="card" data-q="Admission process and requirements">Admissions</div>
+      <div class="card" data-q="School fees for different programs">Fees</div>
+      <div class="card" data-q="List of departments and programs offered">Departments</div>
+      <div class="card" data-q="CHITECHMA university history">History</div>
+      <div class="card" data-q="Campus rules, schedules and contact">Campus info</div>
+    </div>
+
+    <!-- Chat area -->
+    <div class="chat-wrap" aria-live="polite">
+      <div class="chat-body" id="chatBody">
+        <!-- messages injected here -->
+      </div>
+
+      <div class="chat-footer">
+        <input id="inputBox" class="chat-input" placeholder="Type your message..." aria-label="Message input">
+        <button id="sendBtn" class="send-btn">Send</button>
+      </div>
+    </div>
+  </main>
+
+<script>
+/* ========= Session storage keys ========= */
+const SESSIONS_KEY = 'chitechma_sessions';    // array of saved sessions (each session: {id, title, ts, messages})
+const CURRENT_KEY = 'chitechma_current';      // current session object
+
+/* ========= Utility ========= */
+const el = id => document.getElementById(id);
+const qs = (sel, ctx=document) => ctx.querySelector(sel);
+const qsa = (sel, ctx=document) => Array.from(ctx.querySelectorAll(sel));
+
+/* ========= DOM ========= */
+const sidebar = el('sidebar');
+const openSidebarBtn = el('openSidebarBtn');
+const closeSidebarBtn = el('closeSidebarBtn');
+const historyList = el('historyList');
+const clearSessionsBtn = el('clearSessions');
+const cardsWrap = el('cards');
+const chatBody = el('chatBody');
+const inputBox = el('inputBox');
+const sendBtn = el('sendBtn');
+const newChatBtn = el('newChatBtn');
+const darkToggle = el('darkToggle');
+
+/* ========= Initialize ========= */
+let sessions = []; // array of previous sessions
+let current = null; // { id, title, ts, messages: [{sender:'user'|'bot', text, ts}] }
+
+function uid() { return 's_' + Date.now() + '_' + Math.floor(Math.random()*9999); }
+
+function loadFromStorage(){
+  try {
+    const s = sessionStorage.getItem(SESSIONS_KEY);
+    sessions = s ? JSON.parse(s) : [];
+  } catch(e){ sessions = []; }
+  try {
+    const c = sessionStorage.getItem(CURRENT_KEY);
+    current = c ? JSON.parse(c) : null;
+  } catch(e){ current = null; }
+}
+
+function saveToStorage(){
+  sessionStorage.setItem(SESSIONS_KEY, JSON.stringify(sessions));
+  sessionStorage.setItem(CURRENT_KEY, JSON.stringify(current));
+}
+
+/* If no current session, create one automatically */
+function ensureCurrent(){
+  if(!current){
+    current = { id: uid(), title: 'New chat', ts: Date.now(), messages: [] };
+    saveToStorage();
+  }
+}
+
+/* ========= UI Rendering ========= */
+function renderSessionsList(){
+  historyList.innerHTML = '';
+  if(sessions.length === 0){
+    const n = document.createElement('div');
+    n.className = 'empty-note';
+    n.textContent = 'No saved sessions in this tab. Your current session will remain until you close this tab.';
+    historyList.appendChild(n);
+    return;
+  }
+  sessions.slice().reverse().forEach(sess => {
+    const item = document.createElement('div');
+    item.className = 'session-item';
+    item.dataset.id = sess.id;
+
+    const left = document.createElement('div');
+    left.className = 's-left';
+    left.innerHTML = `<strong>${sess.title || 'Chat'}</strong><small>${new Date(sess.ts).toLocaleString()}</small>`;
+
+    const right = document.createElement('div');
+    right.style.display = 'flex';
+    right.style.alignItems = 'center';
+    right.style.gap = '8px';
+
+    const loadBtn = document.createElement('button');
+    loadBtn.className = 'session-load';
+    loadBtn.style.background='transparent'; loadBtn.style.border='none'; loadBtn.style.color='#fff';
+    loadBtn.style.cursor='pointer';
+    loadBtn.textContent = 'Open';
+    loadBtn.onclick = e => { e.stopPropagation(); loadSession(sess.id); sidebar.classList.remove('show'); };
+
+    const del = document.createElement('button');
+    del.className = 'session-delete';
+    del.title = 'Delete session';
+    del.innerHTML = '🗑';
+    del.onclick = e => { e.stopPropagation(); deleteSession(sess.id); };
+
+    right.appendChild(loadBtn);
+    right.appendChild(del);
+
+    item.appendChild(left);
+    item.appendChild(right);
+    item.onclick = () => { loadSession(sess.id); sidebar.classList.remove('show'); };
+
+    historyList.appendChild(item);
+  });
+}
+
+function renderMessages(){
+  chatBody.innerHTML = '';
+  if(!current || !current.messages.length){
+    const empty = document.createElement('div');
+    empty.className = 'empty-note';
+    empty.textContent = 'Say hi! Ask anything about CHITECHMA — admissions, fees, departments, results, campus life...';
+    chatBody.appendChild(empty);
+    return;
+  }
+  current.messages.forEach(m => {
+    const d = document.createElement('div');
+    d.className = 'msg ' + (m.sender === 'user' ? 'user' : 'bot');
+    d.textContent = m.text;
+    chatBody.appendChild(d);
+  });
+  chatBody.scrollTop = chatBody.scrollHeight;
+}
+
+/* ========= Session operations ========= */
+function pushMessage(sender, text){
+  const msg = { sender, text, ts: Date.now() };
+  current.messages.push(msg);
+  // update title (first user message or truncated)
+  if(sender === 'user'){
+    current.title = text.length > 30 ? text.slice(0,30) + '...' : text;
+  }
+  current.ts = Date.now();
+  saveToStorage();
+  renderMessages();
+  renderSessionsList();
+}
+
+/* Save current session into sessions[] and start a new current */
+function startNewChat(){
+  if(current && current.messages && current.messages.length){
+    sessions.push(current);
+  }
+  current = { id: uid(), title: 'New chat', ts: Date.now(), messages: [] };
+  saveToStorage();
+  showCards();
+  renderMessages();
+  renderSessionsList();
+}
+
+/* Load a saved session by id (moves it to "current" without removing from sessions for simplicity) */
+function loadSession(id){
+  const idx = sessions.findIndex(s => s.id === id);
+  if(idx === -1) return;
+  // move currently active into sessions (if any)
+  if(current && current.messages && current.messages.length){
+    // push current into sessions
+    sessions.push(current);
+  }
+  // set the selected one as current
+  const picked = sessions.splice(idx,1)[0];
+  current = picked;
+  saveToStorage();
+  renderMessages();
+  renderSessionsList();
+  hideCards();
+}
+
+/* Delete session by id */
+function deleteSession(id){
+  sessions = sessions.filter(s => s.id !== id);
+  saveToStorage();
+  renderSessionsList();
+}
+
+/* Clear all saved sessions (but not current) */
+clearSessionsBtn.addEventListener('click', () => {
+  if(!confirm('Clear saved sessions for this tab?')) return;
+  sessions = [];
+  saveToStorage();
+  renderSessionsList();
+});
+
+/* ========= Cards behavior ========= */
+function hideCards(){
+  cardsWrap.classList.add('hide');
+}
+function showCards(){
+  cardsWrap.classList.remove('hide');
+}
+
+/* ========= Sidebar open/close ========= */
+openSidebarBtn.addEventListener('click', () => {
+  sidebar.classList.add('show');
+});
+closeSidebarBtn.addEventListener('click', () => {
+  sidebar.classList.remove('show');
+});
+
+/* Close sidebar when clicking outside on small screens */
+document.addEventListener('click', (e) => {
+  const insideSidebar = e.target.closest('.sidebar');
+  const isOpen = sidebar.classList.contains('show');
+  const clickedOpenBtn = e.target.closest('#openSidebarBtn');
+  if(isOpen && !insideSidebar && !clickedOpenBtn && window.innerWidth < 840){
+    sidebar.classList.remove('show');
+  }
+});
+
+/* ========= Typing/loading animation ========= */
+function showTyping(){
+  const typing = document.createElement('div');
+  typing.className = 'msg bot typing-wrapper';
+  typing.id = 'typingIndicator';
+  typing.innerHTML = '<span class="typing"><span class="dot"></span><span class="dot"></span><span class="dot"></span></span>';
+  chatBody.appendChild(typing);
+  chatBody.scrollTop = chatBody.scrollHeight;
+}
+function hideTyping(){
+  const t = document.getElementById('typingIndicator');
+  if(t) t.remove();
+}
+
+/* ========= Simple bot reply logic (replace with actual AI backend later) ========= */
+function generateBotReply(userText){
+  // Basic canned responses for demo — you can replace this with an API call
+  const normalized = userText.toLowerCase();
+
+  if(normalized.includes('fee') || normalized.includes('fees') || normalized.includes('how much')){
+    return "Fees depend on program and level. Please tell me your program (HND, Degree, Master's) and department to get an estimated fee range.";
+  }
+  if(normalized.includes('admission') || normalized.includes('admit')){
+    return "Admissions: CHITECHMA accepts applications per intake. You usually need academic transcripts, ID, and relevant certificates. Ask about a specific program for details.";
+  }
+  if(normalized.includes('department') || normalized.includes('departments') || normalized.includes('program')){
+    return "CHITECHMA offers departments such as Civil Engineering, Computer Engineering, Nursing, Midwifery, Medical Laboratory, Law, Business, ICT and more. Which department interests you?";
+  }
+  if(normalized.includes('history') || normalized.includes('found')){
+    return "CHITECHMA was founded to provide practical, industry-oriented technical and professional education in Cameroon. It focuses on hands-on training and professional skills.";
+  }
+  if(normalized.includes('logo')){
+    return "Logo idea: A modern shield + torch icon with green tones and the school name in a strong, clean font. I can generate more concepts if you want.";
+  }
+  // fallback
+  return "Thanks — I got your message. (This demo uses canned replies; connect to a backend AI for dynamic answers.)";
+}
+
+/* ========= Send message flow ========= */
+function sendUserMessage(text){
+  if(!text) return;
+  pushMessage('user', text);
+  hideCards();
+  // show typing indicator
+  showTyping();
+
+  // mimic network / AI latency
+  setTimeout(() => {
+    hideTyping();
+    const botReply = generateBotReply(text);
+    pushMessage('bot', botReply);
+  }, 900 + Math.random()*900);
+}
+
+/* ========= Event listeners ========= */
+sendBtn.addEventListener('click', () => {
+  const text = inputBox.value.trim();
+  if(!text) return;
+  sendUserMessage(text);
+  inputBox.value = '';
+  inputBox.focus();
+});
+
+inputBox.addEventListener('keydown', (e) => {
+  if(e.key === 'Enter' && !e.shiftKey){
+    e.preventDefault();
+    sendBtn.click();
+  }
+});
+
+cardsWrap.addEventListener('click', (e) => {
+  const c = e.target.closest('.card');
+  if(!c) return;
+  const q = c.dataset.q || c.textContent;
+  sendUserMessage(q);
+  // hide all top cards
+  hideCards();
+});
+
+/* New chat button */
+newChatBtn.addEventListener('click', () => {
+  startNewChat();
+});
+
+/* Dark mode toggle (persisted across reloads in localStorage) */
+function setDarkMode(on){
+  if(on) document.body.classList.add('dark');
+  else document.body.classList.remove('dark');
+  localStorage.setItem('chitechma_dark', on ? '1' : '0');
+}
+darkToggle.addEventListener('click', () => {
+  const isDark = document.body.classList.toggle('dark');
+  localStorage.setItem('chitechma_dark', isDark ? '1' : '0');
+});
+
+/* ========= Load initial state ========= */
+(function init(){
+  // restore dark mode preference
+  const dl = localStorage.getItem('chitechma_dark');
+  if(dl === '1') document.body.classList.add('dark');
+
+  loadFromStorage();
+  ensureCurrent();
+  renderSessionsList();
+  renderMessages();
+  // if we already have messages, hide cards (session resumed)
+  if(current && current.messages && current.messages.length) hideCards();
+})();
+
+/* ========= Save current session before unload? ========= */
+/* sessionStorage persists across reloads but is cleared when tab/window closed. No extra action required.
+   However, update sessionStorage periodically in case of changes (we already call saveToStorage on actions).
+*/
+
+/* ========= Optional: expose for debugging ========= */
+window._chitech = { sessions, current, saveToStorage, loadFromStorage };
+
+</script>
+</body>
+</html>
